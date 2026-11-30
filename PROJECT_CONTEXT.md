@@ -4,7 +4,7 @@
 > **Repository Root:** `e:\Eurasia Holidays\plantrip\plantrip-laravel`  
 > **Framework Target:** Laravel 12.x | PHP ^8.2 | Laravel Sanctum  
 > **Production Base URL:** `https://backend.plantriponline.com`  
-> **Document Generation Date:** October 2026 (Updated for Dynamic Data Architecture)  
+> **Document Generation Date:** November 2026 (Updated Nov 30, 2026 for Rich Catalog Schema & Akhil's Nov 29 Frontend Alignment)  
 > **Verification Level:** 100% verified against Laravel source code, database migrations, seeders, and companion frontend implementation  
 
 ---
@@ -102,7 +102,7 @@ plantrip-laravel/
 │   ├── Models/
 │   │   ├── Booking.php                     # Booking entity with auto BK reference generator
 │   │   ├── Country.php                     # Country entity with relational child mappings
-│   │   ├── DayTour.php                     # Day tour entity with JSON casts and is_featured flag
+│   │   ├── DayTour.php                     # Day tour entity with JSON casts (features, inclusions, exclusions, itinerary, addons), child_price & is_featured
 │   │   ├── Destination.php                 # Destination entity with JSON casts and is_featured flag
 │   │   ├── Enquiry.php                     # Customer lead enquiry entity
 │   │   ├── Hotel.php                       # Accommodation listing entity with amenities JSON
@@ -110,8 +110,8 @@ plantrip-laravel/
 │   │   ├── PromoCode.php                   # Promo voucher discount entity
 │   │   ├── Review.php                      # Testimonial and customer review entity
 │   │   ├── Setting.php                     # Key-value configuration entity with get()/set()
-│   │   ├── TourPackage.php                 # Tour package entity with JSON casts and is_featured flag
-│   │   ├── Transfer.php                    # Ground transport entity with vehicles JSON
+│   │   ├── TourPackage.php                 # Tour package entity with JSON casts (includes, highlights, inclusions, exclusions, itinerary), child_price & is_featured
+│   │   ├── Transfer.php                    # Ground transport entity with vehicle_options, features, pickup_points JSON, child_price & is_featured
 │   │   └── User.php                        # Authenticatable user with Sanctum tokens
 │   └── Providers/
 │       └── AppServiceProvider.php          # Default application service configuration
@@ -124,7 +124,7 @@ plantrip-laravel/
 │   ├── filesystems.php                     # Local & public storage disks
 │   └── sanctum.php                         # Sanctum token authentication settings
 ├── database/
-│   ├── migrations/                         # 18 declarative database migration files
+│   ├── migrations/                         # 25 declarative database migration files
 │   └── seeders/
 │       ├── DatabaseSeeder.php              # Master seeder invoking all specific seeders
 │       ├── ThailandSeeder.php              # Thailand catalog data seeder
@@ -274,22 +274,22 @@ The application defines **96 API routes** in [`routes/api.php`](file:///e:/Euras
 | `POST /api/admin/destinations` | [`DestinationController@store`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/DestinationController.php#L72) | Body: Destination attributes | Creates a new regional destination with `highlights` JSON array and `is_featured`. |
 | `PUT /api/admin/destinations/{id}` | [`DestinationController@update`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/DestinationController.php#L95) | Path: `id`, Body: Updates | Updates destination attributes and featured status. |
 | `DELETE /api/admin/destinations/{id}` | [`DestinationController@destroy`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/DestinationController.php#L118) | Path: `id` | Deletes destination. |
-| `GET /api/admin/day-tours` | [`DayTourController@adminIndex`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/DayTourController.php#L85) | None | Lists all day tours with country relations. |
-| `POST /api/admin/day-tours` | [`DayTourController@store`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/DayTourController.php#L93) | Body: DayTour attributes | Creates a new day tour with features/itinerary arrays and `is_featured`. |
-| `PUT /api/admin/day-tours/{id}` | [`DayTourController@update`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/DayTourController.php#L122) | Path: `id`, Body: Updates | Updates day tour details. |
-| `DELETE /api/admin/day-tours/{id}` | [`DayTourController@destroy`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/DayTourController.php#L151) | Path: `id` | Deletes day tour. |
-| `GET /api/admin/tour-packages` | [`TourPackageController@adminIndex`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TourPackageController.php#L81) | None | Lists all tour packages with country relations. |
-| `POST /api/admin/tour-packages` | [`TourPackageController@store`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TourPackageController.php#L89) | Body: TourPackage attributes | Creates a new multi-day package itinerary with `is_featured`. |
-| `PUT /api/admin/tour-packages/{id}` | [`TourPackageController@update`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TourPackageController.php#L116) | Path: `id`, Body: Updates | Updates package itinerary details. |
-| `DELETE /api/admin/tour-packages/{id}` | [`TourPackageController@destroy`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TourPackageController.php#L143) | Path: `id` | Deletes tour package. |
+| `GET /api/admin/day-tours` | [`DayTourController@adminIndex`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/DayTourController.php#L123) | None | Lists all day tours with country relations. |
+| `POST /api/admin/day-tours` | [`DayTourController@store`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/DayTourController.php#L131) | Body: DayTour attributes (`child_price`, `features[]`, `inclusions[]`, `exclusions[]`, `itinerary[{time,desc}]`, `addons[{id,label,price}]`, `is_featured`, etc.) | Creates a new day tour with nested validation for itinerary & paid add-ons. |
+| `PUT /api/admin/day-tours/{id}` | [`DayTourController@update`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/DayTourController.php#L172) | Path: `id`, Body: Updates | Updates day tour details including `child_price` and `addons`. |
+| `DELETE /api/admin/day-tours/{id}` | [`DayTourController@destroy`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/DayTourController.php#L210) | Path: `id` | Deletes day tour. |
+| `GET /api/admin/tour-packages` | [`TourPackageController@adminIndex`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TourPackageController.php#L107) | None | Lists all tour packages with country and destination relations. |
+| `POST /api/admin/tour-packages` | [`TourPackageController@store`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TourPackageController.php#L115) | Body: TourPackage attributes (`child_price`, `includes[]`, `highlights[]`, `inclusions[]`, `exclusions[]`, `itinerary[{day,title,desc}]`, `terms`, `is_featured`, etc.) | Creates a new multi-day package itinerary with nested validation. |
+| `PUT /api/admin/tour-packages/{id}` | [`TourPackageController@update`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TourPackageController.php#L158) | Path: `id`, Body: Updates | Updates package itinerary details including `child_price`, `inclusions`, and `exclusions`. |
+| `DELETE /api/admin/tour-packages/{id}` | [`TourPackageController@destroy`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TourPackageController.php#L199) | Path: `id` | Deletes tour package. |
 | `GET /api/admin/hotels` | [`HotelController@adminIndex`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/HotelController.php#L91) | None | Lists all hotel listings with country relations. |
 | `POST /api/admin/hotels` | [`HotelController@store`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/HotelController.php#L99) | Body: Hotel attributes | Creates a new accommodation entry. |
 | `PUT /api/admin/hotels/{id}` | [`HotelController@update`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/HotelController.php#L126) | Path: `id`, Body: Updates | Updates accommodation listing details. |
 | `DELETE /api/admin/hotels/{id}` | [`HotelController@destroy`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/HotelController.php#L154) | Path: `id` | Deletes hotel listing. |
-| `GET /api/admin/transfers` | [`TransferController@adminIndex`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TransferController.php#L70) | None | Lists all private transfer options with country relations. |
-| `POST /api/admin/transfers` | [`TransferController@store`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TransferController.php#L78) | Body: Transfer attributes | Creates a private transport route. |
-| `PUT /api/admin/transfers/{id}` | [`TransferController@update`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TransferController.php#L100) | Path: `id`, Body: Updates | Updates private transport route. |
-| `DELETE /api/admin/transfers/{id}` | [`TransferController@destroy`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TransferController.php#L122) | Path: `id` | Deletes transfer route. |
+| `GET /api/admin/transfers` | [`TransferController@adminIndex`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TransferController.php#L79) | None | Lists all private transfer options with country and destination relations. |
+| `POST /api/admin/transfers` | [`TransferController@store`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TransferController.php#L87) | Body: Transfer attributes (`child_price`, `vehicles[]`, `vehicle_options[{name,capacity,extra_price}]`, `features[]`, `pickup_points[]`, `is_featured`, etc.) | Creates a private transport route with structured vehicle options & custom pick-up points. |
+| `PUT /api/admin/transfers/{id}` | [`TransferController@update`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TransferController.php#L123) | Path: `id`, Body: Updates | Updates private transport route including `vehicle_options`, `features`, and `pickup_points`. |
+| `DELETE /api/admin/transfers/{id}` | [`TransferController@destroy`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TransferController.php#L158) | Path: `id` | Deletes transfer route. |
 | `GET /api/admin/enquiries` | [`EnquiryController@index`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/EnquiryController.php#L42) | Query: `status`, `per_page` | Paginated list of customer enquiries. |
 | `GET /api/admin/enquiries/{id}` | [`EnquiryController@show`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/EnquiryController.php#L60) | Path: `id` | Returns single customer enquiry record. |
 | `PUT /api/admin/enquiries/{id}` | [`EnquiryController@update`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/EnquiryController.php#L70) | Path: `id`, Body: `{ status, notes }` | Updates enquiry status (`pending`, `in_progress`, `completed`, `cancelled`) and notes. |
@@ -357,12 +357,12 @@ All controllers reside in [`app/Http/Controllers/`](file:///e:/Eurasia%20Holiday
    - `index(Request)`: Global day tours query across all countries with `search`, `country`, `destination`, `location`, `featured`, `price`, and `sort`.
    - `byCountry(Request, $slug)`: Tours filtered by country slug.
    - `show($slug)`: Tour detail with country and destination relations.
-   - `adminIndex()`, `store()`, `update()`, `destroy()`: Admin CRUD managing features, inclusions, exclusions, itinerary, and `is_featured`.
+   - `adminIndex()`, `store()`, `update()`, `destroy()`: Admin CRUD managing `child_price`, features, inclusions, exclusions, itinerary (`{time, desc}`), paid `addons` (`{id, label, price}`), and `is_featured`.
 7. **[`TourPackageController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TourPackageController.php):**
    - `index(Request)`: Global tour packages query across all countries with `search`, `country`, `featured`, `duration`, and `sort`.
    - `byCountry(Request, $slug)`: Tour packages for specific country.
-   - `show($slug)`: Full package details with country relation.
-   - `adminIndex()`, `store()`, `update()`, `destroy()`: Admin CRUD managing includes, itinerary, highlights, and `is_featured`.
+   - `show($slug)`: Full package details with country and destination relations.
+   - `adminIndex()`, `store()`, `update()`, `destroy()`: Admin CRUD managing `child_price`, includes, highlights, `inclusions`, `exclusions`, day-by-day `itinerary` (`{day, title, desc}`), terms, and `is_featured`.
 8. **[`HotelController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/HotelController.php):**
    - `index(Request)`: Global accommodations query across all countries with `search`, `country`, `category`, and star rating.
    - `byCountry(Request, $slug)`: Hotels for specific country.
@@ -371,8 +371,8 @@ All controllers reside in [`app/Http/Controllers/`](file:///e:/Eurasia%20Holiday
 9. **[`TransferController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TransferController.php):**
    - `index(Request)`: Global ground transport routes across all countries.
    - `byCountry($slug)`: Ground transport routes for specific country.
-   - `show($slug)`: Transfer detail with vehicle fleet.
-   - `adminIndex()`, `store()`, `update()`, `destroy()`: Admin CRUD.
+   - `show($slug)`: Transfer detail with vehicle fleet and structured options.
+   - `adminIndex()`, `store()`, `update()`, `destroy()`: Admin CRUD managing `child_price`, `vehicles`, `vehicle_options` (`{name, capacity, extra_price}`), `features`, `pickup_points`, and `is_featured`.
 10. **[`DashboardController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/DashboardController.php):**
     - `stats()`: Returns total users, active bookings, total revenue, active packages count, pending enquiries, 7-day revenue chart data, activity feed, and **recent bookings list** with formatted dates, amounts, and statuses.
 11. **[`UserController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/UserController.php):**
@@ -498,6 +498,8 @@ erDiagram
         string title
         string slug UK
         float price
+        float child_price
+        json addons
         boolean is_featured
         boolean is_active
     }
@@ -510,6 +512,9 @@ erDiagram
         string slug UK
         text description
         float price
+        float child_price
+        json inclusions
+        json exclusions
         boolean is_featured
         boolean is_active
     }
@@ -532,6 +537,11 @@ erDiagram
         string title
         string slug UK
         decimal price
+        decimal child_price
+        json vehicle_options
+        json features
+        json pickup_points
+        boolean is_featured
         boolean is_active
     }
 
@@ -589,6 +599,7 @@ Migrated tables in [`database/migrations/`](file:///e:/Eurasia%20Holidays/plantr
 | `2026_11_09_000004_add_destination_and_featured_to_hotels_table.php` | `hotels` (Alter) | `destination_id` (FK nullable to destinations.id), `is_featured` (boolean default false, indexed) | Destination relational linkage and hotel promotion |
 | `2026_11_09_000005_add_destination_to_transfers_table.php` | `transfers` (Alter) | `destination_id` (FK nullable to destinations.id) | Destination relational linkage for ground transport |
 | `2026_11_09_000006_add_moderation_fields_to_reviews_table.php` | `reviews` (Alter) | `email` (string nullable), `destination` (string nullable), `status` (enum ['pending','approved','rejected'] default 'pending'), `admin_note` (text nullable) | Review moderation, verification, and audit notes |
+| `2026_11_30_000001_add_nov29_fields_to_catalog_tables.php` | `day_tours`, `tour_packages`, `transfers` (Alter) | `day_tours`: `child_price`, `addons` (json); `tour_packages`: `child_price`, `inclusions` (json), `exclusions` (json); `transfers`: `child_price`, `vehicle_options` (json), `features` (json), `pickup_points` (json), `is_featured` (boolean) | Aligns backend schema with Akhil's Nov 29 frontend CMS & detail page upgrades |
 
 ---
 
@@ -705,6 +716,7 @@ This table documents every static frontend data source found during the reposito
 | **Promo Code Engine** | `BookingPage.jsx`, `PromoCodesList.jsx` | `POST /api/promo-codes/validate`, `GET/POST/PUT /api/admin/promo-codes` | **100% Implemented & Tested** | Reuses `discount_type` and `discount_value` under `type`/`value` aliases via Eloquent `$appends` accessors. |
 | **Lead Enquiries Intake** | `EnquiryPage.jsx`, `EnquiriesList.jsx` | `POST /api/enquiries`, `GET /api/admin/enquiries` | **100% Implemented & Tested** | Persists leads to database with pending status; supports admin search filtering and triage. |
 | **Catalog Relational Linkages** | `TourPackagesList`, `HotelsList`, `TransfersList` | Admin catalog CRUD endpoints | **100% Implemented & Tested** | `destination_id` foreign keys, `is_featured` on hotels, and `description` on packages added via migrations and models. |
+| **Rich Catalog Fields (Nov 29 Alignment)** | `DayToursManager`, `TourPackagesManager`, `TransfersManager`, Detail views | `POST/PUT /api/admin/day-tours`, `/tour-packages`, `/transfers` | **Implemented (Migration Pending on Remote DB)** | Added `child_price`, `addons`, `inclusions`, `exclusions`, `vehicle_options`, `features`, `pickup_points`, `is_featured` (transfers) across migration, models, and controller validation. Run `php artisan migrate --force` on server. |
 
 ---
 
@@ -768,8 +780,12 @@ The environment configuration is specified in [`.env.example`](file:///e:/Eurasi
 
 ### Verification Status
 - **Routes Compilation:** All 108 routes (96 API routes, 8 web utility routes, 4 Sanctum/framework routes) compiled and verified error-free via `php artisan route:list`.
-- **Database Migrations:** All 24 migrations (18 legacy + 6 new 2026_11_09 migrations) successfully executed and confirmed in `Ran` status on SQLite development database.
-- **Model & Schema Verification:** 22/22 automated assertions passed covering:
+- **Database Migrations:** 24 migrations (18 legacy + 6 `2026_11_09` migrations) confirmed in `Ran` status on SQLite development database. 1 new migration (`2026_11_30_000001_add_nov29_fields_to_catalog_tables.php`, making **25 total**) added for Nov 29 catalog fields; pending `php artisan migrate --force` execution on the remote MySQL server (local port 3306 unreachable).
+- **Nov 30 Catalog Alignment (Unmigrated Locally):** Added migration [`2026_11_30_000001_add_nov29_fields_to_catalog_tables.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/database/migrations/2026_11_30_000001_add_nov29_fields_to_catalog_tables.php) plus `$fillable`, `$casts`, and nested controller validation for:
+  - `DayTour`: `child_price`, `addons`.
+  - `TourPackage`: `child_price`, `inclusions`, `exclusions`.
+  - `Transfer`: `child_price`, `vehicle_options`, `features`, `pickup_points`, `is_featured`.
+- **Model & Schema Verification (Prior Baseline — 22/22 assertions):**
   - `User`: `$fillable` `role` & `status`.
   - `Country`: `$fillable` `currency_code` & `currency_symbol`.
   - `TourPackage`: `$fillable` `destination_id`, `description`, and `destination()` BelongsTo relation.
@@ -834,10 +850,10 @@ php artisan serve
 | [`app/Http/Controllers/UserController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/UserController.php) | 153 | `UserController` | Handles user profile, dynamic trip counters, and admin user management. |
 | [`app/Http/Controllers/CountryController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/CountryController.php) | 109 | `CountryController` | Handles public country catalogs and admin country CRUD. |
 | [`app/Http/Controllers/DestinationController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/DestinationController.php) | 124 | `DestinationController` | Global & country destinations catalog with filters and admin CRUD. |
-| [`app/Http/Controllers/DayTourController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/DayTourController.php) | 157 | `DayTourController` | Global & country day tours catalog, filters, sorting, and admin CRUD. |
-| [`app/Http/Controllers/TourPackageController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TourPackageController.php) | 149 | `TourPackageController` | Global & country tour packages catalog, duration filters, and admin CRUD. |
+| [`app/Http/Controllers/DayTourController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/DayTourController.php) | 215 | `DayTourController` | Global & country day tours catalog, filters, sorting, and admin CRUD (incl. `child_price` & `addons`). |
+| [`app/Http/Controllers/TourPackageController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TourPackageController.php) | 204 | `TourPackageController` | Global & country tour packages catalog, duration filters, and admin CRUD (incl. `child_price`, `inclusions`, `exclusions`). |
 | [`app/Http/Controllers/HotelController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/HotelController.php) | 160 | `HotelController` | Global & country hotels catalog, category/star filters, and admin CRUD. |
-| [`app/Http/Controllers/TransferController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TransferController.php) | 128 | `TransferController` | Global & country ground transfers catalog and admin CRUD. |
+| [`app/Http/Controllers/TransferController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/TransferController.php) | 163 | `TransferController` | Global & country ground transfers catalog and admin CRUD (incl. `child_price`, `vehicle_options`, `features`, `pickup_points`, `is_featured`). |
 | [`app/Http/Controllers/EnquiryController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/EnquiryController.php) | 96 | `EnquiryController` | Handles public lead intake and admin enquiry triage. |
 | [`app/Http/Controllers/BookingController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/BookingController.php) | 195 | `BookingController` | Handles booking creation, myBookings, and admin booking management. |
 | [`app/Http/Controllers/PromoCodeController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/PromoCodeController.php) | 99 | `PromoCodeController` | Handles promo code discount calculation and admin voucher CRUD. |
