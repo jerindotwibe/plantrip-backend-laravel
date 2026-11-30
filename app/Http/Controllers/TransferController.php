@@ -95,11 +95,24 @@ class TransferController extends Controller
             'to_location'    => 'required|string|max:255',
             'duration'       => 'nullable|string|max:50',
             'price'          => 'required|numeric|min:0',
+            'child_price'    => 'nullable|numeric|min:0',
             'currency'       => 'nullable|string|max:10',
             'image'          => 'nullable|string',
             'vehicles'       => 'nullable|array',
+            // vehicle_options: [{name, capacity, extra_price}]
+            'vehicle_options'            => 'nullable|array',
+            'vehicle_options.*.name'     => 'required|string|max:100',
+            'vehicle_options.*.capacity' => 'nullable|string|max:50',
+            'vehicle_options.*.extra_price' => 'nullable|numeric|min:0',
+            // route features list
+            'features'       => 'nullable|array',
+            'features.*'     => 'string|max:255',
+            // custom pickup points list
+            'pickup_points'  => 'nullable|array',
+            'pickup_points.*'=> 'string|max:255',
             'description'    => 'nullable|string',
             'is_active'      => 'boolean',
+            'is_featured'    => 'boolean',
         ]);
 
         $transfer = Transfer::create($validated);
@@ -120,11 +133,21 @@ class TransferController extends Controller
             'to_location'    => 'sometimes|string|max:255',
             'duration'       => 'nullable|string|max:50',
             'price'          => 'sometimes|numeric|min:0',
+            'child_price'    => 'nullable|numeric|min:0',
             'currency'       => 'nullable|string|max:10',
             'image'          => 'nullable|string',
             'vehicles'       => 'nullable|array',
+            'vehicle_options'            => 'nullable|array',
+            'vehicle_options.*.name'     => 'required|string|max:100',
+            'vehicle_options.*.capacity' => 'nullable|string|max:50',
+            'vehicle_options.*.extra_price' => 'nullable|numeric|min:0',
+            'features'       => 'nullable|array',
+            'features.*'     => 'string|max:255',
+            'pickup_points'  => 'nullable|array',
+            'pickup_points.*'=> 'string|max:255',
             'description'    => 'nullable|string',
             'is_active'      => 'boolean',
+            'is_featured'    => 'boolean',
         ]);
 
         $transfer->update($validated);
