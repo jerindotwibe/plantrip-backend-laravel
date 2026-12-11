@@ -4,7 +4,7 @@
 > **Repository Root:** `e:\Eurasia Holidays\plantrip\plantrip-laravel`  
 > **Framework Target:** Laravel 12.x | PHP ^8.2 | Laravel Sanctum  
 > **Production Base URL:** `https://backend.plantriponline.com`  
-> **Document Generation Date:** November 2026 (Updated Nov 30, 2026 for Rich Catalog Schema & Akhil's Nov 29 Frontend Alignment)  
+> **Document Generation Date:** December 2026 (Updated Dec 11, 2026 for Multi-Currency Rates, Catalog Currency Normalization & Booking/Reporting Alignment with Akhil's Dec 9 Frontend Update)  
 > **Verification Level:** 100% verified against Laravel source code, database migrations, seeders, and companion frontend implementation  
 
 ---
@@ -84,6 +84,7 @@ plantrip-laravel/
 │   │   │   ├── BookingController.php       # Guest/user booking creation & admin management
 │   │   │   ├── Controller.php              # Base Laravel controller
 │   │   │   ├── CountryController.php       # Public catalog & admin CRUD for countries
+│   │   │   ├── CurrencyController.php      # Public exchange rates/conversion & admin rate management
 │   │   │   ├── DashboardController.php     # Admin KPI metrics & 7-day chart data
 │   │   │   ├── DayTourController.php       # Global & country day tours catalog, filters & admin CRUD
 │   │   │   ├── DestinationController.php   # Global & country destinations catalog & admin CRUD
@@ -100,7 +101,7 @@ plantrip-laravel/
 │   │   └── Middleware/
 │   │       └── AdminMiddleware.php         # Admin role guard ('admin@plantriponline.com')
 │   ├── Models/
-│   │   ├── Booking.php                     # Booking entity with auto BK reference generator
+│   │   ├── Booking.php                     # Booking entity with auto BK reference, exchange_rate, total_amount_usd & language
 │   │   ├── Country.php                     # Country entity with relational child mappings
 │   │   ├── DayTour.php                     # Day tour entity with JSON casts (features, inclusions, exclusions, itinerary, addons), child_price & is_featured
 │   │   ├── Destination.php                 # Destination entity with JSON casts and is_featured flag
@@ -114,7 +115,9 @@ plantrip-laravel/
 │   │   ├── Transfer.php                    # Ground transport entity with vehicle_options, features, pickup_points JSON, child_price & is_featured
 │   │   └── User.php                        # Authenticatable user with Sanctum tokens
 │   └── Providers/
-│       └── AppServiceProvider.php          # Default application service configuration
+│   │       └── AppServiceProvider.php          # Default application service configuration
+│   └── Services/
+│       └── CurrencyService.php             # USD-based multi-currency rates, conversion, normalization & formatting
 ├── bootstrap/
 │   └── app.php                             # Unified route registration, middleware aliases & exceptions
 ├── config/
@@ -124,13 +127,13 @@ plantrip-laravel/
 │   ├── filesystems.php                     # Local & public storage disks
 │   └── sanctum.php                         # Sanctum token authentication settings
 ├── database/
-│   ├── migrations/                         # 25 declarative database migration files
+│   ├── migrations/                         # 26 declarative database migration files
 │   └── seeders/
 │       ├── DatabaseSeeder.php              # Master seeder invoking all specific seeders
 │       ├── ThailandSeeder.php              # Thailand catalog data seeder
 │       └── ContentSeeder.php               # Reviews, branch offices, and settings seeder
 ├── routes/
-│   ├── api.php                             # 92 REST API route declarations
+│   ├── api.php                             # 100 REST API route declarations
 │   ├── web.php                             # 8 utility & web deployment routes
 │   └── console.php                         # Artisan command closures
 └── tests/
@@ -198,7 +201,7 @@ graph TD
 
 ## 5. Complete Backend Route and API Inventory
 
-The application defines **96 API routes** in [`routes/api.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/routes/api.php) and **8 web utility routes** in [`routes/web.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/routes/web.php) (108 total compiled routes).
+The application defines **100 API routes** in [`routes/api.php`](file:///d:/eurasia/plantrip-backend-laravel/routes/api.php) and **8 web utility routes** in [`routes/web.php`](file:///d:/eurasia/plantrip-backend-laravel/routes/web.php).
 
 ### 1. Public API Endpoints (No Authentication Required)
 
@@ -230,10 +233,12 @@ The application defines **96 API routes** in [`routes/api.php`](file:///e:/Euras
 | `GET /api/reviews/{id}` | [`ReviewController@show`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/ReviewController.php#L39) | Path: `id` | Single review detail. |
 | `GET /api/offices` | [`OfficeController@index`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/OfficeController.php#L14) | None | Physical branch office locations in presentation sort order. |
 | `GET /api/offices/{id}` | [`OfficeController@show`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/OfficeController.php#L27) | Path: `id` | Single branch office detail. |
-| `GET /api/settings` | [`SettingController@index`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/SettingController.php#L14) | Query: `group` | Public site configuration dictionary (phone, email, socials, address). |
+| `GET /api/settings` | [`SettingController@index`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/SettingController.php#L14) | Query: `group` | Public site configuration dictionary (phone, email, socials, address, decoded `currency_rates` when present). |
+| `GET /api/currency-rates` | [`CurrencyController@index`](file:///d:/eurasia/plantrip-backend-laravel/app/Http/Controllers/CurrencyController.php#L14) | None | Public USD-based exchange rates, supported currencies metadata (`USD`, `INR`, `MYR`, `THB`, `EUR`, `GBP`, `SGD`, `AED`, `AUD`). |
+| `GET /api/currency-rates/convert` | [`CurrencyController@convert`](file:///d:/eurasia/plantrip-backend-laravel/app/Http/Controllers/CurrencyController.php#L29) | Query: `amount`, `from?`, `to?` | Converts an amount using server-side exchange rates and returns formatted display string. |
 | `POST /api/enquiries` | [`EnquiryController@store`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/EnquiryController.php#L14) | `{ full_name, email, phone, country, destination, travel_type, start_date, duration, message }` | Validates and creates a new customer enquiry lead (`201 Created`). |
-| `POST /api/promo-codes/validate` | [`PromoCodeController@validate`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/PromoCodeController.php#L14) | `{ code, total_amount }` | Validates promo code active status, expiration, and min amount. Returns discount amount. |
-| `POST /api/bookings` | [`BookingController@store`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/BookingController.php#L16) | Complete reservation payload (supports both snake_case and camelCase) | Creates booking with reference `BK-YYYY-XXXX`, increments promo usage, associates user if token provided (`201 Created`). |
+| `POST /api/promo-codes/validate` | [`PromoCodeController@validate`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/PromoCodeController.php#L14) | `{ code, total_amount?, currency? }` | Validates promo code active status, expiration, and currency-aware min amount. Returns USD & converted discount amounts. |
+| `POST /api/bookings` | [`BookingController@store`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/BookingController.php#L16) | Complete reservation payload (supports snake_case/camelCase, `currency`, `language`) | Creates booking with reference `BK-YYYY-XXXX`, snapshots `exchange_rate` & `total_amount_usd`, increments promo usage, associates user if token provided (`201 Created`). |
 
 ---
 
@@ -311,7 +316,9 @@ The application defines **96 API routes** in [`routes/api.php`](file:///e:/Euras
 | `PUT /api/admin/offices/{id}` | [`OfficeController@update`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/OfficeController.php#L66) | Path: `id`, Body: Updates | Updates office address, phone, email, or map URLs. |
 | `DELETE /api/admin/offices/{id}` | [`OfficeController@destroy`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/OfficeController.php#L88) | Path: `id` | Deletes branch office record. |
 | `GET /api/admin/settings` | [`SettingController@adminIndex`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/SettingController.php#L32) | None | Lists all site settings grouped and ordered. |
-| `PUT /api/admin/settings` | [`SettingController@update`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/SettingController.php#L41) | Body: `{ settings: { key: value }, group?: string }` | Bulk updates key-value site configurations. |
+| `PUT /api/admin/settings` | [`SettingController@update`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/SettingController.php#L41) | Body: `{ settings: { key: value }, group?: string }` | Bulk updates key-value site configurations (normalizing `currency_rates` when supplied as an array). |
+| `PUT /api/admin/currency-rates` | [`CurrencyController@update`](file:///d:/eurasia/plantrip-backend-laravel/app/Http/Controllers/CurrencyController.php#L51) | Body: `{ rates: { INR, MYR, ... } }` or flat currency keys | Validates positive exchange rates for supported currencies (USD pinned to `1.0`) and persists to `settings`. |
+| `POST /api/admin/currency-rates/reset` | [`CurrencyController@reset`](file:///d:/eurasia/plantrip-backend-laravel/app/Http/Controllers/CurrencyController.php#L99) | None | Resets USD-based exchange rates back to platform defaults. |
 
 ---
 
@@ -400,6 +407,7 @@ All controllers reside in [`app/Http/Controllers/`](file:///e:/Eurasia%20Holiday
 
 ## 7. Services, Helpers, and Utilities
 
+- **Multi-Currency Engine ([`CurrencyService`](file:///d:/eurasia/plantrip-backend-laravel/app/Services/CurrencyService.php)):** Centralizes the 9 supported currencies (`USD`, `INR`, `MYR`, `THB`, `EUR`, `GBP`, `SGD`, `AED`, `AUD`), USD-based rate persistence in `settings` (`currency_rates`), currency code normalization, amount conversion/formatting, and USD normalization (`toUsd()`).
 - **Reference Generator:** [`Booking::generateReference()`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Models/Booking.php) creates human-readable references formatted `BK-YYYY-XXXX` based on yearly incremental IDs.
 - **Dynamic Role Resolver:** Dynamic role resolution in `UserController@profile` and `AdminMiddleware` checking master administrative email `admin@plantriponline.com`.
 - **Dynamic Trip Counter:** Database-driven aggregation on `Booking` checking `travel_date >= now()` vs `< now()` for upcoming/past trip counters.
@@ -562,6 +570,10 @@ erDiagram
         string booking_reference UK
         bigint user_id FK
         decimal total_amount
+        string currency
+        decimal exchange_rate
+        decimal total_amount_usd
+        string language
         string status
         string payment_status
     }
@@ -600,6 +612,7 @@ Migrated tables in [`database/migrations/`](file:///e:/Eurasia%20Holidays/plantr
 | `2026_11_09_000005_add_destination_to_transfers_table.php` | `transfers` (Alter) | `destination_id` (FK nullable to destinations.id) | Destination relational linkage for ground transport |
 | `2026_11_09_000006_add_moderation_fields_to_reviews_table.php` | `reviews` (Alter) | `email` (string nullable), `destination` (string nullable), `status` (enum ['pending','approved','rejected'] default 'pending'), `admin_note` (text nullable) | Review moderation, verification, and audit notes |
 | `2026_11_30_000001_add_nov29_fields_to_catalog_tables.php` | `day_tours`, `tour_packages`, `transfers` (Alter) | `day_tours`: `child_price`, `addons` (json); `tour_packages`: `child_price`, `inclusions` (json), `exclusions` (json); `transfers`: `child_price`, `vehicle_options` (json), `features` (json), `pickup_points` (json), `is_featured` (boolean) | Aligns backend schema with Akhil's Nov 29 frontend CMS & detail page upgrades |
+| `2026_12_09_000001_add_currency_tracking_to_bookings_table.php` | `bookings` (Alter) | `exchange_rate` (decimal 12,6 default 1), `total_amount_usd` (decimal 10,2 nullable), `language` (string 15 default 'en') | Snapshots booking exchange rate, USD total for reporting, and user language for Akhil's Dec 9 update |
 
 ---
 
@@ -638,6 +651,7 @@ Migrated tables in [`database/migrations/`](file:///e:/Eurasia%20Holidays/plantr
 | **Customer Reviews** | `ReviewController` | Public Reviews List (`/api/reviews`), Single Detail | None | List All Reviews, Create, Update, Delete |
 | **Branch Offices** | `OfficeController` | Public Offices List (`/api/offices`), Single Detail | None | List All Offices, Create, Update, Delete |
 | **Site Settings** | `SettingController` | Public Settings Dictionary (`/api/settings`) | None | List Settings (`/api/admin/settings`), Bulk Update |
+| **Multi-Currency Rates** | `CurrencyController` | Public Rates (`/api/currency-rates`), Convert (`/api/currency-rates/convert`) | None | Update Rates (`PUT /api/admin/currency-rates`), Reset (`POST /api/admin/currency-rates/reset`) |
 | **Lead Enquiries** | `EnquiryController` | Public Submit Enquiry (`POST /api/enquiries`) | None | Paginated Enquiry List, Detail, Update Status/Notes, Delete |
 | **Bookings & Orders** | `BookingController` | Public/Guest Create Booking (`POST /api/bookings`) | My Bookings (`GET /api/bookings`), Booking Detail | Admin Bookings List, Detail, Update Status/Payment, Delete |
 | **Promo Vouchers** | `PromoCodeController` | Validate Promo Code (`POST /api/promo-codes/validate`)| None | List All Codes, Create, Update, Delete |
@@ -717,6 +731,7 @@ This table documents every static frontend data source found during the reposito
 | **Lead Enquiries Intake** | `EnquiryPage.jsx`, `EnquiriesList.jsx` | `POST /api/enquiries`, `GET /api/admin/enquiries` | **100% Implemented & Tested** | Persists leads to database with pending status; supports admin search filtering and triage. |
 | **Catalog Relational Linkages** | `TourPackagesList`, `HotelsList`, `TransfersList` | Admin catalog CRUD endpoints | **100% Implemented & Tested** | `destination_id` foreign keys, `is_featured` on hotels, and `description` on packages added via migrations and models. |
 | **Rich Catalog Fields (Nov 29 Alignment)** | `DayToursManager`, `TourPackagesManager`, `TransfersManager`, Detail views | `POST/PUT /api/admin/day-tours`, `/tour-packages`, `/transfers` | **Implemented (Migration Pending on Remote DB)** | Added `child_price`, `addons`, `inclusions`, `exclusions`, `vehicle_options`, `features`, `pickup_points`, `is_featured` (transfers) across migration, models, and controller validation. Run `php artisan migrate --force` on server. |
+| **Multi-Currency & Language (Dec 9 Alignment)** | `CurrencyContext`, `CurrencySettings`, `CurrencySelect`, `BookingPage`, Catalog Managers | `GET /api/currency-rates`, `PUT/POST /api/admin/currency-rates*`, `POST /api/bookings`, `POST /api/promo-codes/validate` | **Implemented (Migration & Seeder Pending on Remote DB)** | Added `CurrencyService`, `CurrencyController`, `currency_rates` in `/api/home` & `ContentSeeder`, catalog `currency` validation/normalization, `bookings` `exchange_rate`/`total_amount_usd`/`language` migration, USD-normalized dashboard/booking revenue, and currency-aware promo validation. Frontend `CurrencyContext`/`CurrencySettings` currently still use `localStorage` until wired to the new API endpoints. |
 
 ---
 
@@ -781,7 +796,8 @@ The environment configuration is specified in [`.env.example`](file:///e:/Eurasi
 ### Verification Status
 - **Routes Compilation:** All 108 routes (96 API routes, 8 web utility routes, 4 Sanctum/framework routes) compiled and verified error-free via `php artisan route:list`.
 - **Database Migrations:** 24 migrations (18 legacy + 6 `2026_11_09` migrations) confirmed in `Ran` status on SQLite development database. 1 new migration (`2026_11_30_000001_add_nov29_fields_to_catalog_tables.php`, making **25 total**) added for Nov 29 catalog fields; pending `php artisan migrate --force` execution on the remote MySQL server (local port 3306 unreachable).
-- **Nov 30 Catalog Alignment (Unmigrated Locally):** Added migration [`2026_11_30_000001_add_nov29_fields_to_catalog_tables.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/database/migrations/2026_11_30_000001_add_nov29_fields_to_catalog_tables.php) plus `$fillable`, `$casts`, and nested controller validation for:
+- **Dec 11 Multi-Currency Alignment (Not Run Locally — No Local PHP Runtime):** Added [`CurrencyService.php`](file:///d:/eurasia/plantrip-backend-laravel/app/Services/CurrencyService.php), [`CurrencyController.php`](file:///d:/eurasia/plantrip-backend-laravel/app/Http/Controllers/CurrencyController.php), migration [`2026_12_09_000001_add_currency_tracking_to_bookings_table.php`](file:///d:/eurasia/plantrip-backend-laravel/database/migrations/2026_12_09_000001_add_currency_tracking_to_bookings_table.php), catalog `currency` normalization/validation, currency-aware `PromoCodeController@validate`, and USD-normalized revenue aggregation in `BookingController@adminIndex` & `DashboardController@stats`. Pending `php artisan migrate --force` and `php artisan db:seed --class=ContentSeeder` on server.
+- **Nov 30 Catalog Alignment (Prior Baseline):** Added migration [`2026_11_30_000001_add_nov29_fields_to_catalog_tables.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/database/migrations/2026_11_30_000001_add_nov29_fields_to_catalog_tables.php) plus `$fillable`, `$casts`, and nested controller validation for:
   - `DayTour`: `child_price`, `addons`.
   - `TourPackage`: `child_price`, `inclusions`, `exclusions`.
   - `Transfer`: `child_price`, `vehicle_options`, `features`, `pickup_points`, `is_featured`.
@@ -845,7 +861,9 @@ php artisan serve
 | [`app/Http/Controllers/HomeController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/HomeController.php) | 74 | `HomeController` | Assembles composite feed for the homepage. |
 | [`app/Http/Controllers/ReviewController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/ReviewController.php) | 105 | `ReviewController` | Public read and admin CRUD for customer reviews / testimonials. |
 | [`app/Http/Controllers/OfficeController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/OfficeController.php) | 93 | `OfficeController` | Public read and admin CRUD for physical branch offices. |
-| [`app/Http/Controllers/SettingController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/SettingController.php) | 59 | `SettingController` | Public dictionary and admin bulk updater for site configurations. |
+| [`app/Http/Controllers/SettingController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/SettingController.php) | 64 | `SettingController` | Public dictionary and admin bulk updater for site configurations. |
+| [`app/Http/Controllers/CurrencyController.php`](file:///d:/eurasia/plantrip-backend-laravel/app/Http/Controllers/CurrencyController.php) | 109 | `CurrencyController` | Public exchange rates/conversion and admin rate update/reset endpoints. |
+| [`app/Services/CurrencyService.php`](file:///d:/eurasia/plantrip-backend-laravel/app/Services/CurrencyService.php) | 183 | `CurrencyService` | Supported currencies registry, USD rate persistence, conversion, normalization, and formatting. |
 | [`app/Http/Controllers/AuthController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/AuthController.php) | 150 | `AuthController` | Handles register, login, logout, forgotPassword, and resetPassword. |
 | [`app/Http/Controllers/UserController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/UserController.php) | 153 | `UserController` | Handles user profile, dynamic trip counters, and admin user management. |
 | [`app/Http/Controllers/CountryController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/CountryController.php) | 109 | `CountryController` | Handles public country catalogs and admin country CRUD. |

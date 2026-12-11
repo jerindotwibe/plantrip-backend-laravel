@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -25,10 +26,39 @@ Route::get('/create-admin', function () {
 });
 
 
+// Fallback file serving for public storage uploads (works even without symlink on shared hosting)
+Route::get('/storage/{path}', [DashboardController::class, 'serveStorage'])
+    ->where('path', '.*');
+
 Route::get('/storage-link', function () {
     $targetFolder = storage_path('app/public');
-    $linkFolder = $_SERVER['DOCUMENT_ROOT'] . '/storage';
-    symlink($targetFolder, $linkFolder);
+    $linkFolder = public_path('storage');
+
+    if (file_exists($linkFolder) || is_link($linkFolder)) {
+        return response()->json([
+            'status'  => 'already_exists',
+            'message' => 'Storage link already exists.',
+            'target'  => $targetFolder,
+            'link'    => $linkFolder,
+        ]);
+    }
+
+    try {
+        \Illuminate\Support\Facades\Artisan::call('storage:link');
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Storage link created successfully.',
+            'target'  => $targetFolder,
+            'link'    => $linkFolder,
+            'output'  => \Illuminate\Support\Facades\Artisan::output(),
+        ]);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'status'  => 'error',
+            'message' => 'Failed to create storage link (fallback /storage/{path} route remains active).',
+            'error'   => $e->getMessage(),
+        ], 500);
+    }
 });
 
 Route::get('/migrate', function () {
@@ -86,9 +116,18 @@ Route::post('/deploy', function (\Illuminate\Http\Request $request) {
     // 3. Install / update composer dependencies (no dev on production)
     $output['composer'] = shell_exec("cd \"{$basePath}\" && composer install --no-dev --optimize-autoloader 2>&1");
 
-    // 4. Run migrations
+    // 4. Run migrations & ensure storage symlink exists
     \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
     $output['migrate'] = \Illuminate\Support\Facades\Artisan::output();
+
+    if (!file_exists(public_path('storage')) && !is_link(public_path('storage'))) {
+        try {
+            \Illuminate\Support\Facades\Artisan::call('storage:link');
+            $output['storage_link'] = \Illuminate\Support\Facades\Artisan::output();
+        } catch (\Throwable $e) {
+            $output['storage_link'] = 'skipped: ' . $e->getMessage();
+        }
+    }
 
     // 5. Clear & re-cache config/routes/views
     \Illuminate\Support\Facades\Artisan::call('optimize:clear');

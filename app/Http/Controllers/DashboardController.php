@@ -168,4 +168,27 @@ class DashboardController extends Controller
             'path'    => $path,
         ]);
     }
+
+    /**
+     * GET /storage/{path}
+     * Fallback handler serving files from storage/app/public when symlinks are missing or blocked.
+     */
+    public function serveStorage(string $path)
+    {
+        $cleanPath = ltrim(str_replace('\\', '/', $path), '/');
+        if ($cleanPath === '' || str_contains($cleanPath, '..')) {
+            abort(404);
+        }
+
+        $baseDir = realpath(storage_path('app/public'));
+        $fullPath = $baseDir ? realpath($baseDir . DIRECTORY_SEPARATOR . $cleanPath) : false;
+
+        if (!$baseDir || !$fullPath || !str_starts_with($fullPath, $baseDir . DIRECTORY_SEPARATOR) || !is_file($fullPath)) {
+            abort(404);
+        }
+
+        return response()->file($fullPath, [
+            'Cache-Control' => 'public, max-age=31536000',
+        ]);
+    }
 }
