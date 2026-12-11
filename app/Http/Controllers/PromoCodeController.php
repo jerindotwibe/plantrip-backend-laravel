@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PromoCode;
+use App\Services\CurrencyService;
 use Illuminate\Http\Request;
 
 class PromoCodeController extends Controller
@@ -16,6 +17,12 @@ class PromoCodeController extends Controller
         if ($request->filled('promoCode') && !$request->filled('code')) {
             $request->merge(['code' => $request->input('promoCode')]);
         }
+
+        $hasTotal = $request->filled('total_amount')
+            || $request->filled('amount')
+            || $request->filled('total')
+            || $request->filled('subtotal');
+
         if (!$request->filled('total_amount')) {
             $amt = $request->input('amount', $request->input('total', $request->input('subtotal', 0)));
             $request->merge(['total_amount' => $amt]);
@@ -24,6 +31,7 @@ class PromoCodeController extends Controller
         $request->validate([
             'code'         => 'required|string|max:50',
             'total_amount' => 'required|numeric|min:0',
+            'currency'     => 'nullable|string|max:10',
         ]);
 
         $promo = PromoCode::where('code', strtoupper($request->code))->first();
@@ -35,22 +43,39 @@ class PromoCodeController extends Controller
             ], 422);
         }
 
-        $discount = $promo->calculateDiscount((float) $request->total_amount);
+        $currency = CurrencyService::normalizeCode($request->input('currency'), 'USD');
+        $rates = CurrencyService::getRates();
+        $amountInUsd = CurrencyService::toUsd((float) $request->total_amount, $currency, $rates);
 
-        if ($discount === 0.0 && $request->total_amount < $promo->min_amount) {
-            return response()->json([
-                'valid'   => false,
-                'message' => "This code requires a minimum order of \${$promo->min_amount}.",
-            ], 422);
+        // If caller did not pass an order amount, return promo metadata without rejecting min_amount against 0
+        if ($hasTotal) {
+            $discountUsd = $promo->calculateDiscount($amountInUsd);
+
+            if ($discountUsd === 0.0 && $amountInUsd < $promo->min_amount) {
+                $minConverted = CurrencyService::convert((float) $promo->min_amount, 'USD', $currency, $rates);
+                $minLabel = CurrencyService::format($minConverted, $currency);
+                return response()->json([
+                    'valid'   => false,
+                    'message' => "This code requires a minimum order of {$minLabel}.",
+                ], 422);
+            }
+        } else {
+            $discountUsd = $promo->discount_type === 'fixed'
+                ? (float) $promo->discount_value
+                : 0.0;
         }
 
+        $convertedDiscount = CurrencyService::convert($discountUsd, 'USD', $currency, $rates);
+
         return response()->json([
-            'valid'          => true,
-            'code'           => $promo->code,
-            'discount_type'  => $promo->discount_type,
-            'discount_value' => $promo->discount_value,
-            'discount_amount'=> $discount,
-            'message'        => "Promo code applied! You save \${$discount}.",
+            'valid'                     => true,
+            'code'                      => $promo->code,
+            'discount_type'             => $promo->discount_type,
+            'discount_value'            => $promo->discount_value,
+            'discount_amount'           => $discountUsd,
+            'converted_discount_amount' => $convertedDiscount,
+            'currency'                  => $currency,
+            'message'                   => 'Promo code applied! You save ' . CurrencyService::format($convertedDiscount, $currency) . '.',
         ]);
     }
 

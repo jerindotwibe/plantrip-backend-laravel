@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Country;
 use App\Models\TourPackage;
+use App\Services\CurrencyService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class TourPackageController extends Controller
 {
@@ -114,6 +116,11 @@ class TourPackageController extends Controller
     /** POST /api/admin/tour-packages */
     public function store(Request $request)
     {
+        $rawCurrency = trim((string) $request->input('currency', ''));
+        $request->merge([
+            'currency' => $rawCurrency === '' ? 'USD' : strtoupper($rawCurrency),
+        ]);
+
         $validated = $request->validate([
             'country_id'      => 'required|exists:countries,id',
             'destination_id'  => 'nullable|exists:destinations,id',
@@ -128,7 +135,7 @@ class TourPackageController extends Controller
             'duration_nights' => 'nullable|integer|min:0',
             'price'           => 'required|numeric|min:0',
             'child_price'     => 'nullable|numeric|min:0',
-            'currency'        => 'nullable|string|max:10',
+            'currency'        => ['required', 'string', 'max:10', Rule::in(CurrencyService::CODES)],
             // quick chip includes (shown on cards)
             'includes'        => 'nullable|array',
             'includes.*'      => 'string|max:100',
@@ -159,6 +166,15 @@ class TourPackageController extends Controller
     {
         $package = TourPackage::findOrFail($id);
 
+        if ($request->has('currency')) {
+            $rawCurrency = trim((string) $request->input('currency'));
+            if ($rawCurrency === '') {
+                $request->merge(['currency' => $package->currency ?: 'USD']);
+            } else {
+                $request->merge(['currency' => strtoupper($rawCurrency)]);
+            }
+        }
+
         $validated = $request->validate([
             'country_id'      => 'sometimes|exists:countries,id',
             'destination_id'  => 'nullable|exists:destinations,id',
@@ -173,7 +189,7 @@ class TourPackageController extends Controller
             'duration_nights' => 'nullable|integer|min:0',
             'price'           => 'sometimes|numeric|min:0',
             'child_price'     => 'nullable|numeric|min:0',
-            'currency'        => 'nullable|string|max:10',
+            'currency'        => ['sometimes', 'string', 'max:10', Rule::in(CurrencyService::CODES)],
             'includes'        => 'nullable|array',
             'includes.*'      => 'string|max:100',
             'highlights'      => 'nullable|array',

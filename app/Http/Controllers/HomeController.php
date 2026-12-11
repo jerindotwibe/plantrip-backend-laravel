@@ -8,6 +8,7 @@ use App\Models\Destination;
 use App\Models\Review;
 use App\Models\Setting;
 use App\Models\TourPackage;
+use App\Services\CurrencyService;
 use Illuminate\Http\Request;
 
 class HomeController extends Controller
@@ -61,6 +62,7 @@ class HomeController extends Controller
 
         // Contact & Brand settings
         $settings = Setting::all()->pluck('value', 'key');
+        $currencyRates = CurrencyService::getRates();
 
         return response()->json([
             'countries'             => $countries,
@@ -69,6 +71,8 @@ class HomeController extends Controller
             'featured_packages'     => $packages,
             'reviews'               => $reviews,
             'settings'              => $settings,
+            'currency_rates'        => $currencyRates,
+            'currencies'            => CurrencyService::currenciesWithRates($currencyRates),
         ]);
     }
 }

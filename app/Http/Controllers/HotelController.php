@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Country;
 use App\Models\Hotel;
+use App\Services\CurrencyService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class HotelController extends Controller
 {
@@ -139,6 +141,10 @@ class HotelController extends Controller
         if ($request->has('price') && !$request->has('price_per_night')) {
             $request->merge(['price_per_night' => $request->price]);
         }
+        $rawCurrency = trim((string) $request->input('currency', ''));
+        $request->merge([
+            'currency' => $rawCurrency === '' ? 'USD' : strtoupper($rawCurrency),
+        ]);
 
         $validated = $request->validate([
             'country_id'      => 'required|exists:countries,id',
@@ -154,7 +160,7 @@ class HotelController extends Controller
             'rating'          => 'nullable|numeric|min:0|max:5',
             'reviews_count'   => 'nullable|integer',
             'price_per_night' => 'required|numeric|min:0',
-            'currency'        => 'nullable|string|max:10',
+            'currency'        => ['required', 'string', 'max:10', Rule::in(CurrencyService::CODES)],
             'amenities'       => 'nullable|array',
             'description'     => 'nullable|string',
             'policies'        => 'nullable|string',
@@ -175,6 +181,14 @@ class HotelController extends Controller
         if ($request->has('price') && !$request->has('price_per_night')) {
             $request->merge(['price_per_night' => $request->price]);
         }
+        if ($request->has('currency')) {
+            $rawCurrency = trim((string) $request->input('currency'));
+            if ($rawCurrency === '') {
+                $request->merge(['currency' => $hotel->currency ?: 'USD']);
+            } else {
+                $request->merge(['currency' => strtoupper($rawCurrency)]);
+            }
+        }
 
         $validated = $request->validate([
             'country_id'      => 'sometimes|exists:countries,id',
@@ -190,7 +204,7 @@ class HotelController extends Controller
             'rating'          => 'nullable|numeric|min:0|max:5',
             'reviews_count'   => 'nullable|integer',
             'price_per_night' => 'sometimes|numeric|min:0',
-            'currency'        => 'nullable|string|max:10',
+            'currency'        => ['sometimes', 'string', 'max:10', Rule::in(CurrencyService::CODES)],
             'amenities'       => 'nullable|array',
             'description'     => 'nullable|string',
             'policies'        => 'nullable|string',

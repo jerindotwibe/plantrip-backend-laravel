@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Setting;
+use App\Services\CurrencyService;
 use Illuminate\Http\Request;
 
 class SettingController extends Controller
@@ -20,6 +21,10 @@ class SettingController extends Controller
         }
 
         $settings = $query->get()->pluck('value', 'key');
+
+        if ($settings->has(CurrencyService::SETTINGS_KEY)) {
+            $settings[CurrencyService::SETTINGS_KEY] = CurrencyService::getRates();
+        }
 
         return response()->json($settings);
     }
@@ -48,6 +53,10 @@ class SettingController extends Controller
         $group = $request->get('group', 'general');
 
         foreach ($validated['settings'] as $key => $value) {
+            if ($key === CurrencyService::SETTINGS_KEY && is_array($value)) {
+                CurrencyService::saveRates($value);
+                continue;
+            }
             Setting::set($key, $value, $group);
         }
 

@@ -10,6 +10,7 @@ use App\Models\Hotel;
 use App\Models\Review;
 use App\Models\TourPackage;
 use App\Models\User;
+use App\Services\CurrencyService;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
@@ -20,24 +21,36 @@ class DashboardController extends Controller
      */
     public function stats()
     {
+        $rates = CurrencyService::getRates();
+        $bookingToUsd = static function ($b) use ($rates): float {
+            if ($b->total_amount_usd !== null) {
+                return (float) $b->total_amount_usd;
+            }
+            return CurrencyService::toUsd((float) $b->total_amount, $b->currency ?? 'USD', $rates);
+        };
+
         // ── Counts ────────────────────────────────────────────────────────────
         $totalUsers     = User::count();
         $activeBookings = Booking::whereIn('status', ['pending', 'confirmed'])->count();
-        $totalRevenue   = Booking::where('payment_status', 'paid')->sum('total_amount');
+        $totalRevenue   = Booking::where('payment_status', 'paid')
+            ->get(['total_amount', 'total_amount_usd', 'currency'])
+            ->sum($bookingToUsd);
 
         // Count all active packages from the tour_packages table
         $activePackages = \App\Models\TourPackage::where('is_active', true)->count()
                         + \App\Models\DayTour::where('is_active', true)->count();
 
-        // ── Revenue Chart (last 7 days) ────────────────────────────────────
+        // ── Revenue Chart (last 7 days, normalized to USD) ─────────────────
         $labels    = [];
         $chartData = [];
         for ($i = 6; $i >= 0; $i--) {
             $date        = now()->subDays($i);
             $labels[]    = $date->format('D');           // Mon, Tue…
-            $chartData[] = (float) Booking::where('payment_status', 'paid')
+            $dayTotal    = Booking::where('payment_status', 'paid')
                 ->whereDate('created_at', $date->toDateString())
-                ->sum('total_amount');
+                ->get(['total_amount', 'total_amount_usd', 'currency'])
+                ->sum($bookingToUsd);
+            $chartData[] = round((float) $dayTotal, 2);
         }
 
         // ── Recent Activity ────────────────────────────────────────────────
@@ -82,18 +95,23 @@ class DashboardController extends Controller
         $recentBookingsTable = Booking::orderBy('created_at', 'desc')
             ->limit(5)
             ->get()
-            ->map(fn($b) => [
-                'id'             => $b->id,
-                'reference'      => $b->booking_reference,
-                'customer'       => "{$b->first_name} {$b->last_name}",
-                'email'          => $b->email,
-                'destination'    => $b->destination,
-                'date'           => $b->travel_date ? $b->travel_date->format('Y-m-d') : $b->created_at->format('Y-m-d'),
-                'amount'         => '$' . number_format($b->total_amount, 2),
-                'total_amount'   => $b->total_amount,
-                'status'         => ucfirst($b->status),
-                'payment_status' => ucfirst($b->payment_status),
-            ]);
+            ->map(function ($b) use ($bookingToUsd) {
+                $currency = $b->currency ?: 'USD';
+                return [
+                    'id'               => $b->id,
+                    'reference'        => $b->booking_reference,
+                    'customer'         => "{$b->first_name} {$b->last_name}",
+                    'email'            => $b->email,
+                    'destination'      => $b->destination,
+                    'date'             => $b->travel_date ? $b->travel_date->format('Y-m-d') : $b->created_at->format('Y-m-d'),
+                    'amount'           => CurrencyService::format((float) $b->total_amount, $currency),
+                    'total_amount'     => $b->total_amount,
+                    'total_amount_usd' => $bookingToUsd($b),
+                    'currency'         => $currency,
+                    'status'           => ucfirst($b->status),
+                    'payment_status'   => ucfirst($b->payment_status),
+                ];
+            });
 
         // ── Pending Enquiries ──────────────────────────────────────────────
         $pendingEnquiries = Enquiry::where('status', 'pending')->count();

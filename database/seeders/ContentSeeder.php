@@ -9,6 +9,7 @@ use App\Models\Setting;
 use App\Models\Destination;
 use App\Models\DayTour;
 use App\Models\TourPackage;
+use App\Services\CurrencyService;
 
 class ContentSeeder extends Seeder
 {
@@ -103,6 +104,9 @@ class ContentSeeder extends Seeder
         foreach ($settings as $key => $val) {
             Setting::set($key, $val, 'general');
         }
+
+        // ── Currency Conversion Rates (USD base) ──────────────────────────────
+        Setting::set(CurrencyService::SETTINGS_KEY, CurrencyService::DEFAULT_RATES, 'currency');
 
         // ── Mark Top Items as Featured for Homepage ───────────────────────────
         Destination::whereIn('slug', ['kuala-lumpur', 'langkawi', 'penang', 'bangkok', 'phuket', 'chiang-mai'])

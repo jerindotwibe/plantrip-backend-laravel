@@ -14,15 +14,18 @@ class Booking extends Model
         'adults', 'children', 'pick_up', 'drop_point', 'special_requests',
         'payment_method', 'promo_code',
         'subtotal', 'discount', 'taxes', 'total_amount', 'currency',
+        'exchange_rate', 'total_amount_usd', 'language',
         'status', 'payment_status', 'admin_notes',
     ];
 
     protected $casts = [
-        'travel_date'  => 'date',
-        'subtotal'     => 'float',
-        'discount'     => 'float',
-        'taxes'        => 'float',
-        'total_amount' => 'float',
+        'travel_date'      => 'date',
+        'subtotal'         => 'float',
+        'discount'         => 'float',
+        'taxes'            => 'float',
+        'total_amount'     => 'float',
+        'exchange_rate'    => 'float',
+        'total_amount_usd' => 'float',
     ];
 
     public function user()

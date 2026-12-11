@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use App\Models\PromoCode;
+use App\Services\CurrencyService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class BookingController extends Controller
 {
@@ -68,6 +70,8 @@ class BookingController extends Controller
         if (!$request->filled('subtotal') && ($request->filled('total_amount') || isset($mergeData['total_amount']))) {
             $mergeData['subtotal'] = $request->filled('total_amount') ? $request->input('total_amount') : $mergeData['total_amount'];
         }
+        $rawCurrency = trim((string) $request->input('currency', ''));
+        $mergeData['currency'] = $rawCurrency === '' ? 'USD' : strtoupper($rawCurrency);
 
         if (!empty($mergeData)) {
             $request->merge($mergeData);
@@ -104,7 +108,8 @@ class BookingController extends Controller
             'discount'        => 'nullable|numeric|min:0',
             'taxes'           => 'nullable|numeric|min:0',
             'total_amount'    => 'required|numeric|min:0',
-            'currency'        => 'nullable|string|max:10',
+            'currency'        => ['required', 'string', 'max:10', Rule::in(CurrencyService::CODES)],
+            'language'        => 'nullable|string|max:15',
         ]);
 
         // If promo code provided, increment its usage counter
@@ -113,6 +118,17 @@ class BookingController extends Controller
             if ($promo && $promo->isValid()) {
                 $promo->increment('uses_count');
             }
+        }
+
+        // Snapshot exchange rate & USD equivalent for accurate multi-currency reporting
+        $rates = CurrencyService::getRates();
+        $currency = CurrencyService::normalizeCode($validated['currency'] ?? 'USD', 'USD');
+        $exchangeRate = CurrencyService::rateFor($currency, $rates);
+        $validated['currency'] = $currency;
+        $validated['exchange_rate'] = $exchangeRate;
+        $validated['total_amount_usd'] = CurrencyService::toUsd((float) $validated['total_amount'], $currency, $rates);
+        if (!empty($validated['language'])) {
+            $validated['language'] = trim($validated['language']);
         }
 
         // Attach authenticated user if logged in
@@ -126,13 +142,15 @@ class BookingController extends Controller
         $booking = Booking::create($validated);
 
         return response()->json([
-            'message'          => 'Booking created successfully!',
-            'booking_id'       => $booking->id,
-            'booking_reference'=> $booking->booking_reference,
-            'status'           => $booking->status,
-            'payment_status'   => $booking->payment_status,
-            'total_amount'     => $booking->total_amount,
-            'currency'         => $booking->currency ?? 'USD',
+            'message'           => 'Booking created successfully!',
+            'booking_id'        => $booking->id,
+            'booking_reference' => $booking->booking_reference,
+            'status'            => $booking->status,
+            'payment_status'    => $booking->payment_status,
+            'total_amount'      => $booking->total_amount,
+            'currency'          => $booking->currency ?? 'USD',
+            'exchange_rate'     => $booking->exchange_rate,
+            'total_amount_usd'  => $booking->total_amount_usd,
         ], 201);
     }
 
@@ -187,6 +205,10 @@ class BookingController extends Controller
             $query->whereDate('created_at', '<=', $request->date_to);
         }
 
+        if ($request->filled('currency')) {
+            $query->where('currency', strtoupper(trim($request->currency)));
+        }
+
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
@@ -203,12 +225,23 @@ class BookingController extends Controller
         $perPage  = $request->get('per_page', 15);
         $bookings = $query->paginate($perPage);
 
-        // Revenue stats
+        // Revenue stats normalized to USD across multi-currency bookings
+        $rates = CurrencyService::getRates();
+        $totalRevenueUsd = Booking::where('payment_status', 'paid')
+            ->get(['total_amount', 'total_amount_usd', 'currency'])
+            ->sum(function ($b) use ($rates) {
+                if ($b->total_amount_usd !== null) {
+                    return (float) $b->total_amount_usd;
+                }
+                return CurrencyService::toUsd((float) $b->total_amount, $b->currency ?? 'USD', $rates);
+            });
+
         $stats = [
-            'total_bookings'  => Booking::count(),
-            'active_bookings' => Booking::whereIn('status', ['pending', 'confirmed'])->count(),
-            'total_revenue'   => Booking::where('payment_status', 'paid')->sum('total_amount'),
-            'pending_count'   => Booking::where('status', 'pending')->count(),
+            'total_bookings'    => Booking::count(),
+            'active_bookings'   => Booking::whereIn('status', ['pending', 'confirmed'])->count(),
+            'total_revenue'     => round($totalRevenueUsd, 2),
+            'total_revenue_usd' => round($totalRevenueUsd, 2),
+            'pending_count'     => Booking::where('status', 'pending')->count(),
         ];
 
         return response()->json([

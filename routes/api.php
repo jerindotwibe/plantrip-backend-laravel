@@ -19,6 +19,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\OfficeController;
 use App\Http\Controllers\SettingController;
+use App\Http\Controllers\CurrencyController;
 use App\Http\Controllers\HomeController;
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -73,8 +74,10 @@ Route::get('/reviews/{id}', [ReviewController::class, 'show']);
 Route::get('/offices',      [OfficeController::class, 'index']);
 Route::get('/offices/{id}', [OfficeController::class, 'show']);
 
-// ── Public Site Settings ──────────────────────────────────────────────────────
-Route::get('/settings',     [SettingController::class, 'index']);
+// ── Public Site Settings & Currency Rates ─────────────────────────────────────
+Route::get('/settings',              [SettingController::class, 'index']);
+Route::get('/currency-rates',        [CurrencyController::class, 'index']);
+Route::get('/currency-rates/convert',[CurrencyController::class, 'convert']);
 
 // ── Enquiry (public submission) ───────────────────────────────────────────────
 Route::post('/enquiries', [EnquiryController::class, 'store']);
@@ -199,7 +202,9 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     Route::put('/offices/{id}',         [OfficeController::class, 'update']);
     Route::delete('/offices/{id}',      [OfficeController::class, 'destroy']);
 
-    // ── Site Settings ─────────────────────────────────────────────────────────
-    Route::get('/settings',             [SettingController::class, 'adminIndex']);
-    Route::put('/settings',             [SettingController::class, 'update']);
+    // ── Site Settings & Currency Rates ────────────────────────────────────────
+    Route::get('/settings',               [SettingController::class, 'adminIndex']);
+    Route::put('/settings',               [SettingController::class, 'update']);
+    Route::put('/currency-rates',         [CurrencyController::class, 'update']);
+    Route::post('/currency-rates/reset',  [CurrencyController::class, 'reset']);
 });

@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Country;
 use App\Models\DayTour;
+use App\Services\CurrencyService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class DayTourController extends Controller
 {
@@ -130,6 +132,11 @@ class DayTourController extends Controller
     /** POST /api/admin/day-tours */
     public function store(Request $request)
     {
+        $rawCurrency = trim((string) $request->input('currency', ''));
+        $request->merge([
+            'currency' => $rawCurrency === '' ? 'USD' : strtoupper($rawCurrency),
+        ]);
+
         $validated = $request->validate([
             'country_id'     => 'required|exists:countries,id',
             'destination_id' => 'nullable|exists:destinations,id',
@@ -159,7 +166,7 @@ class DayTourController extends Controller
             'reviews_count'  => 'nullable|integer',
             'price'          => 'required|numeric|min:0',
             'child_price'    => 'nullable|numeric|min:0',
-            'currency'       => 'nullable|string|max:10',
+            'currency'       => ['required', 'string', 'max:10', Rule::in(CurrencyService::CODES)],
             'is_active'      => 'boolean',
             'is_featured'    => 'boolean',
         ]);
@@ -172,6 +179,15 @@ class DayTourController extends Controller
     public function update(Request $request, $id)
     {
         $tour = DayTour::findOrFail($id);
+
+        if ($request->has('currency')) {
+            $rawCurrency = trim((string) $request->input('currency'));
+            if ($rawCurrency === '') {
+                $request->merge(['currency' => $tour->currency ?: 'USD']);
+            } else {
+                $request->merge(['currency' => strtoupper($rawCurrency)]);
+            }
+        }
 
         $validated = $request->validate([
             'title'         => 'sometimes|string|max:255',
@@ -197,7 +213,7 @@ class DayTourController extends Controller
             'reviews_count' => 'nullable|integer',
             'price'         => 'sometimes|numeric|min:0',
             'child_price'   => 'nullable|numeric|min:0',
-            'currency'      => 'nullable|string|max:10',
+            'currency'      => ['sometimes', 'string', 'max:10', Rule::in(CurrencyService::CODES)],
             'is_active'     => 'boolean',
             'is_featured'   => 'boolean',
         ]);

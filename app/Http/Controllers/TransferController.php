@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Country;
 use App\Models\Transfer;
+use App\Services\CurrencyService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class TransferController extends Controller
 {
@@ -86,6 +88,11 @@ class TransferController extends Controller
     /** POST /api/admin/transfers */
     public function store(Request $request)
     {
+        $rawCurrency = trim((string) $request->input('currency', ''));
+        $request->merge([
+            'currency' => $rawCurrency === '' ? 'USD' : strtoupper($rawCurrency),
+        ]);
+
         $validated = $request->validate([
             'country_id'     => 'required|exists:countries,id',
             'destination_id' => 'nullable|exists:destinations,id',
@@ -96,7 +103,7 @@ class TransferController extends Controller
             'duration'       => 'nullable|string|max:50',
             'price'          => 'required|numeric|min:0',
             'child_price'    => 'nullable|numeric|min:0',
-            'currency'       => 'nullable|string|max:10',
+            'currency'       => ['required', 'string', 'max:10', Rule::in(CurrencyService::CODES)],
             'image'          => 'nullable|string',
             'vehicles'       => 'nullable|array',
             // vehicle_options: [{name, capacity, extra_price}]
@@ -124,6 +131,15 @@ class TransferController extends Controller
     {
         $transfer = Transfer::findOrFail($id);
 
+        if ($request->has('currency')) {
+            $rawCurrency = trim((string) $request->input('currency'));
+            if ($rawCurrency === '') {
+                $request->merge(['currency' => $transfer->currency ?: 'USD']);
+            } else {
+                $request->merge(['currency' => strtoupper($rawCurrency)]);
+            }
+        }
+
         $validated = $request->validate([
             'country_id'     => 'sometimes|exists:countries,id',
             'destination_id' => 'nullable|exists:destinations,id',
@@ -134,7 +150,7 @@ class TransferController extends Controller
             'duration'       => 'nullable|string|max:50',
             'price'          => 'sometimes|numeric|min:0',
             'child_price'    => 'nullable|numeric|min:0',
-            'currency'       => 'nullable|string|max:10',
+            'currency'       => ['sometimes', 'string', 'max:10', Rule::in(CurrencyService::CODES)],
             'image'          => 'nullable|string',
             'vehicles'       => 'nullable|array',
             'vehicle_options'            => 'nullable|array',
