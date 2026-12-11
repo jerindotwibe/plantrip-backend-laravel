@@ -12,6 +12,7 @@ use App\Models\TourPackage;
 use App\Models\User;
 use App\Services\CurrencyService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class DashboardController extends Controller
 {
@@ -160,6 +161,12 @@ class DashboardController extends Controller
         ]);
 
         $path = $request->file('file')->store('uploads', 'public');
+        if (!$path || !Storage::disk('public')->exists($path)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to persist uploaded file to public storage disk.',
+            ], 500);
+        }
         $url = asset('storage/' . $path);
 
         return response()->json([
@@ -180,6 +187,17 @@ class DashboardController extends Controller
             abort(404);
         }
 
+        // 1. Check the configured public disk first (matches store('uploads', 'public'))
+        if (Storage::disk('public')->exists($cleanPath)) {
+            $diskPath = Storage::disk('public')->path($cleanPath);
+            if (is_file($diskPath)) {
+                return response()->file($diskPath, [
+                    'Cache-Control' => 'public, max-age=31536000',
+                ]);
+            }
+        }
+
+        // 2. Fallback to storage_path('app/public')
         $baseDir = realpath(storage_path('app/public'));
         $fullPath = $baseDir ? realpath($baseDir . DIRECTORY_SEPARATOR . $cleanPath) : false;
 
