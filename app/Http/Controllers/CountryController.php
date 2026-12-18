@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Country;
+use App\Services\CurrencyService;
 use Illuminate\Http\Request;
 
 class CountryController extends Controller
@@ -61,6 +62,21 @@ class CountryController extends Controller
             $request->merge(['currency' => $request->currency_code]);
         } elseif ($request->filled('currency') && !$request->filled('currency_code')) {
             $request->merge(['currency_code' => $request->currency]);
+        } elseif (!$request->filled('currency') && !$request->filled('currency_code')) {
+            $inferred = CurrencyService::defaultForCountry($request->input('name') ?: $request->input('slug'));
+            $request->merge([
+                'currency'      => $inferred,
+                'currency_code' => $inferred,
+            ]);
+        }
+        if ($request->filled('currency')) {
+            $request->merge(['currency' => strtoupper(trim((string) $request->currency))]);
+        }
+        if ($request->filled('currency_code')) {
+            $request->merge(['currency_code' => strtoupper(trim((string) $request->currency_code))]);
+        }
+        if (!$request->filled('currency_symbol') && $request->filled('currency')) {
+            $request->merge(['currency_symbol' => CurrencyService::symbolFor($request->input('currency'))]);
         }
 
         $validated = $request->validate([
@@ -93,6 +109,15 @@ class CountryController extends Controller
             $request->merge(['currency' => $request->currency_code]);
         } elseif ($request->filled('currency') && !$request->filled('currency_code')) {
             $request->merge(['currency_code' => $request->currency]);
+        }
+        if ($request->filled('currency')) {
+            $request->merge(['currency' => strtoupper(trim((string) $request->currency))]);
+        }
+        if ($request->filled('currency_code')) {
+            $request->merge(['currency_code' => strtoupper(trim((string) $request->currency_code))]);
+        }
+        if (!$request->filled('currency_symbol') && $request->filled('currency')) {
+            $request->merge(['currency_symbol' => CurrencyService::symbolFor($request->input('currency'))]);
         }
 
         $validated = $request->validate([

@@ -118,7 +118,7 @@ class HotelController extends Controller
     {
         $hotel = Hotel::where('slug', $slug)
             ->where('is_active', true)
-            ->with(['country:id,name,slug', 'destination:id,name,slug'])
+            ->with(['country:id,name,slug,currency', 'destination:id,name,slug'])
             ->firstOrFail();
 
         return response()->json($hotel);
@@ -130,7 +130,7 @@ class HotelController extends Controller
     public function adminIndex()
     {
         return response()->json(
-            Hotel::with(['country:id,name,slug', 'destination:id,name,slug'])->orderBy('title')->get()
+            Hotel::with(['country:id,name,slug,currency', 'destination:id,name,slug'])->orderBy('title')->get()
         );
     }
 
@@ -141,9 +141,9 @@ class HotelController extends Controller
         if ($request->has('price') && !$request->has('price_per_night')) {
             $request->merge(['price_per_night' => $request->price]);
         }
-        $rawCurrency = trim((string) $request->input('currency', ''));
+        $countryId = $request->filled('country_id') ? (int) $request->input('country_id') : null;
         $request->merge([
-            'currency' => $rawCurrency === '' ? 'USD' : strtoupper($rawCurrency),
+            'currency' => CurrencyService::resolveCurrencyForCountryId($countryId, $request->input('currency')),
         ]);
 
         $validated = $request->validate([

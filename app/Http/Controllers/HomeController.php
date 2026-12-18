@@ -62,7 +62,8 @@ class HomeController extends Controller
 
         // Contact & Brand settings
         $settings = Setting::all()->pluck('value', 'key');
-        $currencyRates = CurrencyService::getRates();
+        $currencyMatrix = CurrencyService::getMatrix();
+        $currencyRates = $currencyMatrix['USD'] ?? CurrencyService::getRates();
 
         return response()->json([
             'countries'             => $countries,
@@ -71,8 +72,10 @@ class HomeController extends Controller
             'featured_packages'     => $packages,
             'reviews'               => $reviews,
             'settings'              => $settings,
+            'base_currencies'       => CurrencyService::BASE_CURRENCIES,
             'currency_rates'        => $currencyRates,
-            'currencies'            => CurrencyService::currenciesWithRates($currencyRates),
+            'currency_matrix'       => $currencyMatrix,
+            'currencies'            => CurrencyService::currenciesWithRates($currencyMatrix),
         ]);
     }
 }

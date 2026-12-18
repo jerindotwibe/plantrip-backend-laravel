@@ -22,12 +22,12 @@ class DashboardController extends Controller
      */
     public function stats()
     {
-        $rates = CurrencyService::getRates();
-        $bookingToUsd = static function ($b) use ($rates): float {
+        $matrix = CurrencyService::getMatrix();
+        $bookingToUsd = static function ($b) use ($matrix): float {
             if ($b->total_amount_usd !== null) {
                 return (float) $b->total_amount_usd;
             }
-            return CurrencyService::toUsd((float) $b->total_amount, $b->currency ?? 'USD', $rates);
+            return CurrencyService::toUsd((float) $b->total_amount, $b->currency ?? 'USD', $matrix);
         };
 
         // ── Counts ────────────────────────────────────────────────────────────

@@ -105,8 +105,9 @@ class ContentSeeder extends Seeder
             Setting::set($key, $val, 'general');
         }
 
-        // ── Currency Conversion Rates (USD base) ──────────────────────────────
+        // ── Currency Conversion Rates (USD base + Country Matrix) ───────────────
         Setting::set(CurrencyService::SETTINGS_KEY, CurrencyService::DEFAULT_RATES, 'currency');
+        Setting::set(CurrencyService::MATRIX_SETTINGS_KEY, CurrencyService::defaultMatrix(), 'currency');
 
         // ── Mark Top Items as Featured for Homepage ───────────────────────────
         Destination::whereIn('slug', ['kuala-lumpur', 'langkawi', 'penang', 'bangkok', 'phuket', 'chiang-mai'])

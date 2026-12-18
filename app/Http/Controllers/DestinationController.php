@@ -71,7 +71,7 @@ class DestinationController extends Controller
         $destination = Destination::where('slug', $slug)
             ->where('is_active', true)
             ->with([
-                'country:id,name,slug',
+                'country:id,name,slug,currency',
                 'dayTours' => fn($q) => $q->where('is_active', true)->select('id', 'destination_id', 'slug', 'title', 'image', 'duration', 'price', 'currency', 'rating'),
             ])
             ->firstOrFail();

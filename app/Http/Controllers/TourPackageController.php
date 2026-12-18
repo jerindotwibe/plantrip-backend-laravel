@@ -97,7 +97,7 @@ class TourPackageController extends Controller
     {
         $package = TourPackage::where('slug', $slug)
             ->where('is_active', true)
-            ->with(['country:id,name,slug', 'destination:id,name,slug'])
+            ->with(['country:id,name,slug,currency', 'destination:id,name,slug'])
             ->firstOrFail();
 
         return response()->json($package);
@@ -109,16 +109,16 @@ class TourPackageController extends Controller
     public function adminIndex()
     {
         return response()->json(
-            TourPackage::with(['country:id,name,slug', 'destination:id,name,slug'])->orderBy('title')->get()
+            TourPackage::with(['country:id,name,slug,currency', 'destination:id,name,slug'])->orderBy('title')->get()
         );
     }
 
     /** POST /api/admin/tour-packages */
     public function store(Request $request)
     {
-        $rawCurrency = trim((string) $request->input('currency', ''));
+        $countryId = $request->filled('country_id') ? (int) $request->input('country_id') : null;
         $request->merge([
-            'currency' => $rawCurrency === '' ? 'USD' : strtoupper($rawCurrency),
+            'currency' => CurrencyService::resolveCurrencyForCountryId($countryId, $request->input('currency')),
         ]);
 
         $validated = $request->validate([

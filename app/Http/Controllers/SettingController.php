@@ -25,6 +25,9 @@ class SettingController extends Controller
         if ($settings->has(CurrencyService::SETTINGS_KEY)) {
             $settings[CurrencyService::SETTINGS_KEY] = CurrencyService::getRates();
         }
+        if ($settings->has(CurrencyService::MATRIX_SETTINGS_KEY)) {
+            $settings[CurrencyService::MATRIX_SETTINGS_KEY] = CurrencyService::getMatrix();
+        }
 
         return response()->json($settings);
     }
@@ -55,6 +58,10 @@ class SettingController extends Controller
         foreach ($validated['settings'] as $key => $value) {
             if ($key === CurrencyService::SETTINGS_KEY && is_array($value)) {
                 CurrencyService::saveRates($value);
+                continue;
+            }
+            if ($key === CurrencyService::MATRIX_SETTINGS_KEY && is_array($value)) {
+                CurrencyService::saveMatrix($value);
                 continue;
             }
             Setting::set($key, $value, $group);

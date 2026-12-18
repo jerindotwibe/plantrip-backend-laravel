@@ -44,15 +44,15 @@ class PromoCodeController extends Controller
         }
 
         $currency = CurrencyService::normalizeCode($request->input('currency'), 'USD');
-        $rates = CurrencyService::getRates();
-        $amountInUsd = CurrencyService::toUsd((float) $request->total_amount, $currency, $rates);
+        $matrix = CurrencyService::getMatrix();
+        $amountInUsd = CurrencyService::toUsd((float) $request->total_amount, $currency, $matrix);
 
         // If caller did not pass an order amount, return promo metadata without rejecting min_amount against 0
         if ($hasTotal) {
             $discountUsd = $promo->calculateDiscount($amountInUsd);
 
             if ($discountUsd === 0.0 && $amountInUsd < $promo->min_amount) {
-                $minConverted = CurrencyService::convert((float) $promo->min_amount, 'USD', $currency, $rates);
+                $minConverted = CurrencyService::convert((float) $promo->min_amount, 'USD', $currency, $matrix);
                 $minLabel = CurrencyService::format($minConverted, $currency);
                 return response()->json([
                     'valid'   => false,
@@ -65,7 +65,7 @@ class PromoCodeController extends Controller
                 : 0.0;
         }
 
-        $convertedDiscount = CurrencyService::convert($discountUsd, 'USD', $currency, $rates);
+        $convertedDiscount = CurrencyService::convert($discountUsd, 'USD', $currency, $matrix);
 
         return response()->json([
             'valid'                     => true,

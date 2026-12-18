@@ -71,7 +71,11 @@ class BookingController extends Controller
             $mergeData['subtotal'] = $request->filled('total_amount') ? $request->input('total_amount') : $mergeData['total_amount'];
         }
         $rawCurrency = trim((string) $request->input('currency', ''));
-        $mergeData['currency'] = $rawCurrency === '' ? 'USD' : strtoupper($rawCurrency);
+        if ($rawCurrency !== '') {
+            $mergeData['currency'] = strtoupper($rawCurrency);
+        } elseif (!$request->filled('currency')) {
+            $mergeData['currency'] = 'USD';
+        }
 
         if (!empty($mergeData)) {
             $request->merge($mergeData);
@@ -121,12 +125,12 @@ class BookingController extends Controller
         }
 
         // Snapshot exchange rate & USD equivalent for accurate multi-currency reporting
-        $rates = CurrencyService::getRates();
+        $matrix = CurrencyService::getMatrix();
         $currency = CurrencyService::normalizeCode($validated['currency'] ?? 'USD', 'USD');
-        $exchangeRate = CurrencyService::rateFor($currency, $rates);
+        $exchangeRate = CurrencyService::rateFor($currency, $matrix);
         $validated['currency'] = $currency;
         $validated['exchange_rate'] = $exchangeRate;
-        $validated['total_amount_usd'] = CurrencyService::toUsd((float) $validated['total_amount'], $currency, $rates);
+        $validated['total_amount_usd'] = CurrencyService::toUsd((float) $validated['total_amount'], $currency, $matrix);
         if (!empty($validated['language'])) {
             $validated['language'] = trim($validated['language']);
         }
@@ -226,14 +230,14 @@ class BookingController extends Controller
         $bookings = $query->paginate($perPage);
 
         // Revenue stats normalized to USD across multi-currency bookings
-        $rates = CurrencyService::getRates();
+        $matrix = CurrencyService::getMatrix();
         $totalRevenueUsd = Booking::where('payment_status', 'paid')
             ->get(['total_amount', 'total_amount_usd', 'currency'])
-            ->sum(function ($b) use ($rates) {
+            ->sum(function ($b) use ($matrix) {
                 if ($b->total_amount_usd !== null) {
                     return (float) $b->total_amount_usd;
                 }
-                return CurrencyService::toUsd((float) $b->total_amount, $b->currency ?? 'USD', $rates);
+                return CurrencyService::toUsd((float) $b->total_amount, $b->currency ?? 'USD', $matrix);
             });
 
         $stats = [
