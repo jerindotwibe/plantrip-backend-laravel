@@ -208,7 +208,7 @@ The application defines **100 API routes** in [`routes/api.php`](file:///d:/eura
 | Method & Route | Controller & Method | Query / Body Parameters | Purpose & Output |
 | :--- | :--- | :--- | :--- |
 | `POST /api/register` | [`AuthController@register`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/AuthController.php#L18) | `{ name, email, country, phone, password, password_confirmation }` | Creates user, issues Sanctum token, returns user object (`201 Created`). |
-| `POST /api/login` | [`AuthController@login`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/AuthController.php#L57) | `{ email, password }` | Authenticates credentials, revokes older tokens, returns new token (`200 OK`). |
+| `POST /api/login` | [`AuthController@login`](file:///d:/eurasia/plantrip-backend-laravel/app/Http/Controllers/AuthController.php#L59) | `{ email, password }` | Authenticates credentials, prunes expired tokens only (allowing concurrent sessions), returns new token (`200 OK`). |
 | `POST /api/forgot-password` | [`AuthController@forgotPassword`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/AuthController.php#L106) | `{ email }` | Dispatches password reset link token using Laravel Password broker. |
 | `POST /api/reset-password` | [`AuthController@resetPassword`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/AuthController.php#L123) | `{ token, email, password, password_confirmation }` | Resets user password using reset token. |
 | `GET /api/home` | [`HomeController@index`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/HomeController.php#L20) | None | Unified homepage feed: countries, featured destinations, trending tours, featured packages, verified reviews, and site settings. |
@@ -388,7 +388,7 @@ All controllers reside in [`app/Http/Controllers/`](file:///e:/Eurasia%20Holiday
     - `index()`, `show()`, `adminUpdate()`, `destroy()`: Admin user management endpoints.
 12. **[`AuthController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/AuthController.php):**
     - `register(Request)`: Issues Sanctum token, returns user object.
-    - `login(Request)`: Checks credentials, revokes older tokens, issues token.
+    - `login(Request)`: Checks credentials, prunes only expired tokens (allowing concurrent multi-tab/multi-device sessions), issues token.
     - `logout(Request)`: Deletes `currentAccessToken()`.
     - `forgotPassword(Request)`, `resetPassword(Request)`: Password broker workflows.
 13. **[`BookingController.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Http/Controllers/BookingController.php):**
@@ -622,7 +622,7 @@ Migrated tables in [`database/migrations/`](file:///e:/Eurasia%20Holidays/plantr
 - Configured in [`config/sanctum.php`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/config/sanctum.php).
 - Model [`User`](file:///e:/Eurasia%20Holidays/plantrip/plantrip-laravel/app/Models/User.php) uses `HasApiTokens`.
 - Tokens issued via `$user->createToken('auth_token')->plainTextToken`.
-- On login, older tokens are purged via `$user->tokens()->delete()` to prevent token clutter.
+- On login, only expired tokens (`expires_at < now()`) are pruned so concurrent sessions across tabs/environments stay active; `logout()` revokes only `currentAccessToken()`.
 
 ### Role Authorization & Status Management
 - `User` table contains persistent `role` (e.g. `'admin'`, `'user'`) and `status` (e.g. `'active'`, `'suspended'`).

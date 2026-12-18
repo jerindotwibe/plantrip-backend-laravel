@@ -71,8 +71,8 @@ class AuthController extends Controller
             ], 401);
         }
 
-        // Revoke previous tokens to avoid token buildup
-        $user->tokens()->delete();
+        // Keep active tokens so simultaneous logins across tabs/devices stay valid; prune expired ones only
+        $user->tokens()->whereNotNull('expires_at')->where('expires_at', '<', now())->delete();
 
         $token = $user->createToken('auth_token')->plainTextToken;
 
