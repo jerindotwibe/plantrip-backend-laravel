@@ -12,6 +12,7 @@ use App\Models\TourPackage;
 use App\Models\User;
 use App\Services\CurrencyService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class DashboardController extends Controller
@@ -23,8 +24,13 @@ class DashboardController extends Controller
     public function stats()
     {
         $matrix = CurrencyService::getMatrix();
-        $bookingToUsd = static function ($b) use ($matrix): float {
-            if ($b->total_amount_usd !== null) {
+        $hasUsdCol = Schema::hasColumn('bookings', 'total_amount_usd');
+        $bookingCols = $hasUsdCol
+            ? ['total_amount', 'total_amount_usd', 'currency']
+            : ['total_amount', 'currency'];
+
+        $bookingToUsd = static function ($b) use ($matrix, $hasUsdCol): float {
+            if ($hasUsdCol && $b->total_amount_usd !== null) {
                 return (float) $b->total_amount_usd;
             }
             return CurrencyService::toUsd((float) $b->total_amount, $b->currency ?? 'USD', $matrix);
@@ -34,7 +40,7 @@ class DashboardController extends Controller
         $totalUsers     = User::count();
         $activeBookings = Booking::whereIn('status', ['pending', 'confirmed'])->count();
         $totalRevenue   = Booking::where('payment_status', 'paid')
-            ->get(['total_amount', 'total_amount_usd', 'currency'])
+            ->get($bookingCols)
             ->sum($bookingToUsd);
 
         // Count all active packages from the tour_packages table
@@ -49,7 +55,7 @@ class DashboardController extends Controller
             $labels[]    = $date->format('D');           // Mon, Tue…
             $dayTotal    = Booking::where('payment_status', 'paid')
                 ->whereDate('created_at', $date->toDateString())
-                ->get(['total_amount', 'total_amount_usd', 'currency'])
+                ->get($bookingCols)
                 ->sum($bookingToUsd);
             $chartData[] = round((float) $dayTotal, 2);
         }
@@ -62,7 +68,7 @@ class DashboardController extends Controller
                 'type'    => 'booking',
                 'message' => "New booking #{$b->booking_reference} by {$b->first_name} {$b->last_name} for {$b->destination}",
                 'amount'  => $b->total_amount,
-                'time'    => $b->created_at->diffForHumans(),
+                'time'    => $b->created_at?->diffForHumans() ?? '',
             ]);
 
         $recentEnquiries = Enquiry::orderBy('created_at', 'desc')
@@ -71,7 +77,7 @@ class DashboardController extends Controller
             ->map(fn($e) => [
                 'type'    => 'enquiry',
                 'message' => "New enquiry from {$e->full_name} for {$e->destination}",
-                'time'    => $e->created_at->diffForHumans(),
+                'time'    => $e->created_at?->diffForHumans() ?? '',
             ]);
 
         $recentUsers = User::orderBy('created_at', 'desc')
@@ -80,7 +86,7 @@ class DashboardController extends Controller
             ->map(fn($u) => [
                 'type'    => 'signup',
                 'message' => "{$u->name} joined PlantripOnline",
-                'time'    => $u->created_at->diffForHumans(),
+                'time'    => $u->created_at?->diffForHumans() ?? '',
             ]);
 
         // Merge and sort all activity by recency

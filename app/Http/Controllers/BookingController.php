@@ -7,6 +7,7 @@ use App\Models\PromoCode;
 use App\Services\CurrencyService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class BookingController extends Controller
@@ -128,11 +129,18 @@ class BookingController extends Controller
         $matrix = CurrencyService::getMatrix();
         $currency = CurrencyService::normalizeCode($validated['currency'] ?? 'USD', 'USD');
         $exchangeRate = CurrencyService::rateFor($currency, $matrix);
+        $totalAmountUsd = CurrencyService::toUsd((float) $validated['total_amount'], $currency, $matrix);
         $validated['currency'] = $currency;
-        $validated['exchange_rate'] = $exchangeRate;
-        $validated['total_amount_usd'] = CurrencyService::toUsd((float) $validated['total_amount'], $currency, $matrix);
-        if (!empty($validated['language'])) {
+        if (Schema::hasColumn('bookings', 'exchange_rate')) {
+            $validated['exchange_rate'] = $exchangeRate;
+        }
+        if (Schema::hasColumn('bookings', 'total_amount_usd')) {
+            $validated['total_amount_usd'] = $totalAmountUsd;
+        }
+        if (!empty($validated['language']) && Schema::hasColumn('bookings', 'language')) {
             $validated['language'] = trim($validated['language']);
+        } else {
+            unset($validated['language']);
         }
 
         // Attach authenticated user if logged in
@@ -231,10 +239,14 @@ class BookingController extends Controller
 
         // Revenue stats normalized to USD across multi-currency bookings
         $matrix = CurrencyService::getMatrix();
+        $hasUsdCol = Schema::hasColumn('bookings', 'total_amount_usd');
+        $bookingCols = $hasUsdCol
+            ? ['total_amount', 'total_amount_usd', 'currency']
+            : ['total_amount', 'currency'];
         $totalRevenueUsd = Booking::where('payment_status', 'paid')
-            ->get(['total_amount', 'total_amount_usd', 'currency'])
-            ->sum(function ($b) use ($matrix) {
-                if ($b->total_amount_usd !== null) {
+            ->get($bookingCols)
+            ->sum(function ($b) use ($matrix, $hasUsdCol) {
+                if ($hasUsdCol && $b->total_amount_usd !== null) {
                     return (float) $b->total_amount_usd;
                 }
                 return CurrencyService::toUsd((float) $b->total_amount, $b->currency ?? 'USD', $matrix);
